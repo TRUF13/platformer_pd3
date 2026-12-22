@@ -35,6 +35,7 @@ scenes/
   player.tscn          персонаж
   vine.tscn            длинная лиана
   block.tscn           короткий блок
+  crumbling_block.tscn рассыпающийся блок
   spike.tscn, coin.tscn
   explosion.tscn       взрыв персонажа
   hud.tscn             интерфейс
@@ -56,13 +57,15 @@ Main (Node2D) ─ main.gd               состояния игры, камер�
 └── HUD (hud.tscn)
 ```
 
-Лиана и блок — одна и та же сцена-основа: `Area2D` со скриптом `climbable.gd`.
-Флаг `is_short` в инспекторе превращает её в блок.
+Лиана, блок и рассыпающийся блок — одна сцена-основа: `Area2D` со скриптом
+`climbable.gd`. Флаги `is_short` и `crumbling` в инспекторе задают тип.
 
 ### Что настраивается в инспекторе
 
 - **Player**: `acceleration`, `max_speed`, `jump_speed_x`, `jump_speed_y`, `fall_gravity`.
-- **Level**: `spawn_ahead`, `first_vine_length`, `min_spike_gap`, `coin_chance`.
+- **Level**: `spawn_ahead`, `first_vine_length`, `min_spike_gap`, `coin_chance`,
+  `crumbling_chance`, `parallel_vine_chance`.
+- **CrumblingBlock**: `crumble_time` — сколько держится блок.
 
 ## Выложить на GitHub
 

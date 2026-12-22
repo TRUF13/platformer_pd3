@@ -1,0 +1,43 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/climbable.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/crumble.png" id="2_tex"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
+resource_local_to_scene = true
+size = Vector2(10, 28)
+
+[node name="CrumblingBlock" type="Area2D" groups=["climbables"]]
+script = ExtResource("1_script")
+is_short = true
+crumbling = true
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+texture_repeat = 2
+texture = ExtResource("2_tex")
+centered = false
+offset = Vector2(-5, 0)
+region_enabled = true
+region_rect = Rect2(0, 0, 10, 28)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, 14)
+shape = SubResource("RectangleShape2D_body")
+
+[node name="Debris" type="CPUParticles2D" parent="."]
+position = Vector2(0, 14)
+emitting = false
+amount = 14
+lifetime = 0.7
+one_shot = true
+explosiveness = 0.9
+emission_shape = 3
+emission_rect_extents = Vector2(5, 14)
+direction = Vector2(0, 1)
+spread = 70.0
+gravity = Vector2(0, 400)
+initial_velocity_min = 20.0
+initial_velocity_max = 60.0
+scale_amount_min = 1.0
+scale_amount_max = 2.0
+color = Color(0.6, 0.45, 0.3, 1)

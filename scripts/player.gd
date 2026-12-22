@@ -63,8 +63,8 @@ func _physics_process(delta: float) -> void:
 # --- На лиане / блоке ---
 
 func _process_cling(delta: float) -> void:
-	if not is_instance_valid(anchor):
-		_start_fall()
+	if not is_instance_valid(anchor) or anchor.broken:
+		_start_fall()   # блок рассыпался под нами
 		return
 	_read_input()
 	if state != State.CLING:

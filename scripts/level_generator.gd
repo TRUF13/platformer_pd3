@@ -1,5 +1,6 @@
 extends Node2D
-## Генератор уровня: длинные лианы с шипами и цепочки блоков между ними.
+## Генератор уровня: длинные лианы с шипами, цепочки блоков
+## (часть рассыпается) и параллельные лианы.
 ## Узел Level в scenes/main.tscn. Параметры настраиваются в инспекторе.
 ##
 ## Расстояния между опорами считаются из физики прыжка персонажа
@@ -12,6 +13,7 @@ const LAND_MARGIN := 9.0   # точка приземления — чуть ни
 
 @export var vine_scene: PackedScene
 @export var block_scene: PackedScene
+@export var crumbling_block_scene: PackedScene
 @export var spike_scene: PackedScene
 @export var coin_scene: PackedScene
 @export var player_path: NodePath
@@ -19,6 +21,8 @@ const LAND_MARGIN := 9.0   # точка приземления — чуть ни
 @export var first_vine_length := 520.0
 @export var min_spike_gap := 70.0       ## минимальное расстояние между шипами
 @export var coin_chance := 0.55
+@export var crumbling_chance := 0.35    ## доля рассыпающихся блоков в цепочке
+@export var parallel_vine_chance := 0.4 ## шанс, что вместо блоков рядом будет другая лиана
 
 var player: Player
 var first_vine: Climbable
@@ -43,7 +47,10 @@ func _physics_process(_delta: float) -> void:
 	if _last == null:
 		return
 	while _last.bottom_y < player.position.y + spawn_ahead:
-		_make_block_chain(_last)
+		if randf() < parallel_vine_chance:
+			_make_parallel_vine(_last)
+		else:
+			_make_block_chain(_last)
 	_check_spikes_and_cleanup()
 
 
@@ -61,7 +68,8 @@ func _make_block_chain(from: Climbable) -> void:
 			# Монета на середине дуги прыжка.
 			var half := (dist - 20.0) / 2.0
 			_add_coin(cur.position.x + dir * (Player.SIDE_OFFSET + half), start_y + _arc_dy(half))
-		cur = _add_climbable(block_scene, cur.position.x + dir * dist, hit_y - LAND_MARGIN, BLOCK_LENGTH)
+		var scene := crumbling_block_scene if randf() < crumbling_chance else block_scene
+		cur = _add_climbable(scene, cur.position.x + dir * dist, hit_y - LAND_MARGIN, BLOCK_LENGTH)
 		start_y = hit_y   # на блоке не скользят — прыгаем с той же высоты
 
 	var dir2: int = [-1, 1].pick_random()
@@ -70,6 +78,21 @@ func _make_block_chain(from: Climbable) -> void:
 	var vine := _add_climbable(vine_scene, cur.position.x + dir2 * dist2,
 		hit2 - randf_range(12.0, 30.0), randf_range(380.0, 620.0))
 	_populate_vine(vine, hit2 + 60.0, vine.bottom_y - 50.0, 0)
+	_last = vine
+
+
+## Рядом с текущей лианой появляется другая длинная лиана, которая начинается
+## выше её конца. Перепрыгнуть можно двойным нажатием в любой момент
+## или одним нажатием на краю. Текущая лиана обрывается в пустоту.
+func _make_parallel_vine(from: Climbable) -> void:
+	var dir: int = [-1, 1].pick_random()
+	var dist := randf_range(60.0, 76.0)
+	var top := maxf(from.top_y + 90.0, from.bottom_y - randf_range(150.0, 230.0))
+	var vine := _add_climbable(vine_scene, from.position.x + dir * dist, top, randf_range(420.0, 640.0))
+	# В зоне перехода шипы только на внешней стороне — приземление безопасно.
+	var landing_end := from.bottom_y + 60.0
+	_populate_vine(vine, top + 30.0, landing_end, dir)
+	_populate_vine(vine, landing_end + 40.0, vine.bottom_y - 50.0, 0)
 	_last = vine
 
 
