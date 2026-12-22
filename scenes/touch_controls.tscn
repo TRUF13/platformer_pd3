@@ -1,0 +1,28 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://assets/btn_descend.png" id="1_down"]
+[ext_resource type="Texture2D" path="res://assets/btn_descend_pressed.png" id="2_down_p"]
+[ext_resource type="Texture2D" path="res://assets/btn_switch.png" id="3_switch"]
+[ext_resource type="Texture2D" path="res://assets/btn_switch_pressed.png" id="4_switch_p"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_hit"]
+radius = 30.0
+
+[node name="TouchControls" type="CanvasLayer"]
+layer = 5
+
+[node name="DescendButton" type="TouchScreenButton" parent="."]
+position = Vector2(10, 266)
+texture_normal = ExtResource("1_down")
+texture_pressed = ExtResource("2_down_p")
+shape = SubResource("CircleShape2D_hit")
+action = "descend"
+visibility_mode = 1
+
+[node name="SwitchButton" type="TouchScreenButton" parent="."]
+position = Vector2(126, 266)
+texture_normal = ExtResource("3_switch")
+texture_pressed = ExtResource("4_switch_p")
+shape = SubResource("CircleShape2D_hit")
+action = "switch_side"
+visibility_mode = 1
