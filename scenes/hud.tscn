@@ -117,9 +117,8 @@ offset_top = 4.0
 offset_right = 148.0
 offset_bottom = 68.0
 text = "S / вниз — скользить
-A, D — сменить сторону
-от лианы 2 раза — прыжок
-на краю лианы — 1 раз
+A, D к лиане — сменить сторону
+A, D от лианы — прыжок
 P — пауза"
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -160,12 +159,21 @@ horizontal_alignment = 1
 
 [node name="SkinsButton" type="Button" parent="Root/MenuBar"]
 layout_mode = 0
-offset_left = 56.0
+offset_left = 16.0
 offset_top = 47.0
-offset_right = 124.0
+offset_right = 84.0
 offset_bottom = 65.0
 focus_mode = 0
 text = "СКИНЫ"
+
+[node name="SoundButton" type="Button" parent="Root/MenuBar"]
+layout_mode = 0
+offset_left = 90.0
+offset_top = 47.0
+offset_right = 164.0
+offset_bottom = 65.0
+focus_mode = 0
+text = "ЗВУК: ВКЛ"
 
 [node name="PausePanel" type="ColorRect" parent="Root"]
 visible = false
@@ -200,6 +208,14 @@ offset_top = 164.0
 offset_right = 140.0
 offset_bottom = 184.0
 text = "В МЕНЮ"
+
+[node name="SoundButton" type="Button" parent="Root/PausePanel"]
+layout_mode = 0
+offset_left = 40.0
+offset_top = 192.0
+offset_right = 140.0
+offset_bottom = 212.0
+text = "ЗВУК: ВКЛ"
 
 [node name="GameOverPanel" type="ColorRect" parent="Root"]
 visible = false

@@ -77,6 +77,7 @@ func break_apart() -> void:
 	if broken:
 		return
 	broken = true
+	Sfx.play("Crumble")
 	set_deferred("monitorable", false)
 	sprite.hide()
 	if has_node("Debris"):

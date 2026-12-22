@@ -1,0 +1,55 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/sfx.gd" id="1_script"]
+[ext_resource type="AudioStream" path="res://assets/sfx/jump.wav" id="2_jump"]
+[ext_resource type="AudioStream" path="res://assets/sfx/land.wav" id="3_land"]
+[ext_resource type="AudioStream" path="res://assets/sfx/switch.wav" id="4_switch"]
+[ext_resource type="AudioStream" path="res://assets/sfx/coin.wav" id="5_coin"]
+[ext_resource type="AudioStream" path="res://assets/sfx/crumble.wav" id="6_crumble"]
+[ext_resource type="AudioStream" path="res://assets/sfx/explosion.wav" id="7_explosion"]
+[ext_resource type="AudioStream" path="res://assets/sfx/click.wav" id="8_click"]
+[ext_resource type="AudioStream" path="res://assets/sfx/combo.wav" id="9_combo"]
+
+[node name="Sfx" type="Node"]
+process_mode = 3
+script = ExtResource("1_script")
+
+[node name="Jump" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("2_jump")
+volume_db = -4.0
+max_polyphony = 2
+
+[node name="Land" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("3_land")
+volume_db = -6.0
+max_polyphony = 2
+
+[node name="Switch" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("4_switch")
+volume_db = -8.0
+max_polyphony = 2
+
+[node name="Coin" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("5_coin")
+volume_db = -6.0
+max_polyphony = 4
+
+[node name="Crumble" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("6_crumble")
+volume_db = -6.0
+max_polyphony = 2
+
+[node name="Explosion" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("7_explosion")
+volume_db = -2.0
+max_polyphony = 1
+
+[node name="Click" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("8_click")
+volume_db = -8.0
+max_polyphony = 2
+
+[node name="Combo" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("9_combo")
+volume_db = -4.0
+max_polyphony = 1

@@ -1,5 +1,5 @@
 extends Node
-## Глобальные данные игры: рекорд, накопленные монеты и скины.
+## Глобальные данные игры: рекорд, накопленные монеты, скины и настройки.
 ## Подключён как Autoload с именем GameData
 ## (Project → Project Settings → Globals → Autoload), поэтому доступен
 ## из любого скрипта: GameData.total_coins, GameData.add_coins(5) и т. д.
@@ -18,6 +18,7 @@ var best := 0
 var total_coins := 0
 var owned: Array = ["frog"]   # купленные скины
 var selected := "frog"         # надетый скин
+var sound_on := true           # настройка звука
 
 
 func _ready() -> void:
@@ -84,6 +85,13 @@ func select(id: String) -> void:
 		save_game()
 
 
+# --- Настройки ---
+
+func set_sound(on: bool) -> void:
+	sound_on = on
+	save_game()
+
+
 # --- Сохранение ---
 
 func load_game() -> void:
@@ -93,6 +101,7 @@ func load_game() -> void:
 		total_coins = cfg.get_value("progress", "coins", 0)
 		owned = cfg.get_value("skins", "owned", ["frog"])
 		selected = cfg.get_value("skins", "selected", "frog")
+		sound_on = cfg.get_value("settings", "sound", true)
 
 
 func save_game() -> void:
@@ -101,4 +110,5 @@ func save_game() -> void:
 	cfg.set_value("progress", "coins", total_coins)
 	cfg.set_value("skins", "owned", owned)
 	cfg.set_value("skins", "selected", selected)
+	cfg.set_value("settings", "sound", sound_on)
 	cfg.save(SAVE_PATH)

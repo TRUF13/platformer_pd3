@@ -1,6 +1,6 @@
 extends CanvasLayer
 ## Интерфейс: счёт, монеты, комбо, лого и подсказка на старте, магазин скинов,
-## пауза и экран проигрыша с продолжением за монеты.
+## настройка звука, пауза и экран проигрыша с продолжением за монеты.
 ## Сцена: scenes/hud.tscn. Работает и на паузе (Process Mode: Always),
 ## поэтому кнопки паузы нажимаются, когда игра остановлена.
 
@@ -12,7 +12,7 @@ signal skin_changed
 
 const SKIN_ROW := preload("res://scenes/skin_row.tscn")
 
-const HINT_PC := "S / вниз — скользить\nA, D — сменить сторону\nот лианы 2 раза — прыжок\nна краю лианы — 1 раз\nP — пауза"
+const HINT_PC := "S / вниз — скользить\nA, D к лиане — сменить сторону\nA, D от лианы — прыжок\nP — пауза"
 const HINT_PHONE := "Держи левую — скользить\nПравая — сменить сторону\nПравая 2 раза — прыжок"
 
 @onready var top_bar: Control = $Root/TopBar
@@ -27,6 +27,8 @@ const HINT_PHONE := "Держи левую — скользить\nПравая 
 @onready var best_label: Label = $Root/MenuBar/Best
 @onready var bank_label: Label = $Root/MenuBar/Bank
 @onready var skins_button: Button = $Root/MenuBar/SkinsButton
+@onready var menu_sound_button: Button = $Root/MenuBar/SoundButton
+@onready var pause_sound_button: Button = $Root/PausePanel/SoundButton
 @onready var skin_panel: Control = $Root/SkinPanel
 @onready var skin_bank: Label = $Root/SkinPanel/Bank
 @onready var skin_list: VBoxContainer = $Root/SkinPanel/List
@@ -56,6 +58,13 @@ func _ready() -> void:
 	over_menu_button.pressed.connect(func(): menu_pressed.emit())
 	skins_button.pressed.connect(_open_skins)
 	skin_close.pressed.connect(_close_skins)
+	menu_sound_button.pressed.connect(_toggle_sound)
+	pause_sound_button.pressed.connect(_toggle_sound)
+	# Щелчок на любую кнопку интерфейса.
+	for button in [pause_button, resume_button, pause_menu_button, continue_button,
+			restart_button, over_menu_button, skins_button, skin_close]:
+		button.pressed.connect(Sfx.play.bind("Click"))
+	_update_sound_buttons()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -80,7 +89,7 @@ func show_menu(best: int, bank: int) -> void:
 	menu_bar.show()
 	best_label.text = "Рекорд: %d" % best
 	bank_label.text = "Монеты: %d" % bank
-	combo.set_combo(0)
+	combo.clear()
 
 
 ## Первое нажатие: лого улетает вверх, подсказка тает.
@@ -107,10 +116,11 @@ func show_playing() -> void:
 	top_bar.show()
 
 
-func update_stats(score: int, coins: int, combo_value: int) -> void:
+## combo_warning — от 0 до 1: как скоро сгорит комбо (число тускнеет и мигает).
+func update_stats(score: int, coins: int, combo_value: int, combo_warning: float = 0.0) -> void:
 	score_number.value = score
 	coins_number.value = coins
-	combo.set_combo(combo_value)
+	combo.set_combo(combo_value, combo_warning)
 
 
 func show_pause(paused: bool) -> void:
@@ -127,7 +137,7 @@ func show_game_over(score: int, best: int, run_coins: int, bank: int,
 	continue_button.text = "ПРОДОЛЖИТЬ — %d монет" % continue_cost
 	continue_button.disabled = bank < continue_cost
 	top_bar.hide()
-	combo.set_combo(0)
+	combo.clear()
 	over_panel.show()
 	restart_button.grab_focus()
 
@@ -141,7 +151,8 @@ func is_blocking() -> bool:
 
 ## Нажатие пришлось на кнопку меню — это не старт игры.
 func is_point_on_ui(point: Vector2) -> bool:
-	return menu_bar.visible and skins_button.get_global_rect().has_point(point)
+	return menu_bar.visible and (skins_button.get_global_rect().has_point(point)
+		or menu_sound_button.get_global_rect().has_point(point))
 
 
 func _open_skins() -> void:
@@ -171,10 +182,26 @@ func _rebuild_skins() -> void:
 
 ## Купленный скин — надеть, некупленный — купить и надеть.
 func _on_skin_action(skin_id: String) -> void:
-	if GameData.is_owned(skin_id) or GameData.buy(skin_id):
+	var was_owned := GameData.is_owned(skin_id)
+	if was_owned or GameData.buy(skin_id):
 		GameData.select(skin_id)
 		skin_changed.emit()
+		Sfx.play("Click" if was_owned else "Coin")   # покупка звенит монетой
 	_rebuild_skins()
+
+
+# --- Звук ---
+
+func _toggle_sound() -> void:
+	Sfx.set_enabled(not GameData.sound_on)
+	_update_sound_buttons()
+	Sfx.play("Click")   # слышно только при включении — так и задумано
+
+
+func _update_sound_buttons() -> void:
+	var text := "ЗВУК: ВКЛ" if GameData.sound_on else "ЗВУК: ВЫКЛ"
+	menu_sound_button.text = text
+	pause_sound_button.text = text
 
 
 func _hide_panels() -> void:

@@ -10,6 +10,9 @@ signal spike_dodged   ## игрок пролетел мимо шипа на св
 
 const BLOCK_LENGTH := 28.0
 const LAND_MARGIN := 9.0   # точка приземления — чуть ниже верха блока
+const GAP := Vector2(26.0, 14.0)   # минимальный зазор между опорами (по X — чтобы поместился персонаж)
+const PLACE_TRIES := 12            # сколько случайных мест пробуем для новой опоры
+const SAME_DIR_AFTER := 6          # после стольких неудач продолжаем цепочку в ту же сторону
 
 @export var vine_scene: PackedScene
 @export var block_scene: PackedScene
@@ -47,9 +50,8 @@ func _physics_process(_delta: float) -> void:
 	if _last == null:
 		return
 	while _last.bottom_y < player.position.y + spawn_ahead:
-		if randf() < parallel_vine_chance:
-			_make_parallel_vine(_last)
-		else:
+		# Параллельная лиана, если для неё нашлось место, иначе — цепочка блоков.
+		if not (randf() < parallel_vine_chance and _make_parallel_vine(_last)):
 			_make_block_chain(_last)
 	_check_spikes_and_cleanup()
 
@@ -57,43 +59,54 @@ func _physics_process(_delta: float) -> void:
 # --- Участки уровня ---
 
 ## Лиана заканчивается → 3–5 блоков → новая длинная лиана.
+## Каждая опора ставится только туда, где она не задевает другие опоры
+## и где дуга прыжка к ней свободна.
 func _make_block_chain(from: Climbable) -> void:
 	var cur := from
 	var start_y := from.bottom_y   # прыгаем с нижнего края лианы
+	var last_dir := 0
 	for i in randi_range(3, 5):
-		var dir: int = [-1, 1].pick_random()
-		var dist := randf_range(48.0, 72.0)
-		var hit_y := start_y + _jump_drop(dist)
+		var spot := _find_spot(cur, start_y, 48.0, 72.0, BLOCK_LENGTH, LAND_MARGIN, LAND_MARGIN, last_dir)
+		if spot.is_empty():
+			break   # места нет — сразу переходим к лиане
 		if randf() < 0.5:
 			# Монета на середине дуги прыжка.
-			var half := (dist - 20.0) / 2.0
-			_add_coin(cur.position.x + dir * (Player.SIDE_OFFSET + half), start_y + _arc_dy(half))
+			var half: float = (spot.dist - 20.0) / 2.0
+			_add_coin(cur.position.x + spot.dir * (Player.SIDE_OFFSET + half), start_y + _arc_dy(half))
 		var scene := crumbling_block_scene if randf() < crumbling_chance else block_scene
-		cur = _add_climbable(scene, cur.position.x + dir * dist, hit_y - LAND_MARGIN, BLOCK_LENGTH)
-		start_y = hit_y   # на блоке не скользят — прыгаем с той же высоты
+		cur = _add_climbable(scene, spot.x, spot.top, BLOCK_LENGTH)
+		start_y = spot.hit_y   # на блоке не скользят — прыгаем с той же высоты
+		last_dir = spot.dir
 
-	var dir2: int = [-1, 1].pick_random()
-	var dist2 := randf_range(55.0, 75.0)
-	var hit2 := start_y + _jump_drop(dist2)
-	var vine := _add_climbable(vine_scene, cur.position.x + dir2 * dist2,
-		hit2 - randf_range(12.0, 30.0), randf_range(380.0, 620.0))
-	_populate_vine(vine, hit2 + 60.0, vine.bottom_y - 50.0, 0)
+	var length := randf_range(380.0, 620.0)
+	var vine_spot := _find_spot(cur, start_y, 55.0, 75.0, length, 12.0, 30.0, last_dir)
+	if vine_spot.is_empty():
+		vine_spot = _forced_spot(cur, start_y, last_dir)
+	var vine := _add_climbable(vine_scene, vine_spot.x, vine_spot.top, length)
+	_populate_vine(vine, vine_spot.hit_y + 60.0, vine.bottom_y - 50.0, 0)
 	_last = vine
 
 
 ## Рядом с текущей лианой появляется другая длинная лиана, которая начинается
-## выше её конца. Перепрыгнуть можно двойным нажатием в любой момент
-## или одним нажатием на краю. Текущая лиана обрывается в пустоту.
-func _make_parallel_vine(from: Climbable) -> void:
-	var dir: int = [-1, 1].pick_random()
-	var dist := randf_range(60.0, 76.0)
-	var top := maxf(from.top_y + 90.0, from.bottom_y - randf_range(150.0, 230.0))
-	var vine := _add_climbable(vine_scene, from.position.x + dir * dist, top, randf_range(420.0, 640.0))
-	# В зоне перехода шипы только на внешней стороне — приземление безопасно.
-	var landing_end := from.bottom_y + 60.0
-	_populate_vine(vine, top + 30.0, landing_end, dir)
-	_populate_vine(vine, landing_end + 40.0, vine.bottom_y - 50.0, 0)
-	_last = vine
+## выше её конца. Перепрыгнуть можно в любой момент, нажав от лианы.
+## Текущая лиана обрывается в пустоту. Возвращает false, если места нет.
+func _make_parallel_vine(from: Climbable) -> bool:
+	for attempt in PLACE_TRIES:
+		var dir: int = [-1, 1].pick_random()
+		var dist := randf_range(60.0, 76.0)
+		var x := from.position.x + dir * dist
+		var top := maxf(from.top_y + 90.0, from.bottom_y - randf_range(150.0, 230.0))
+		var length := randf_range(420.0, 640.0)
+		if not _is_free(Rect2(x - Climbable.WIDTH / 2.0, top, Climbable.WIDTH, length)):
+			continue
+		var vine := _add_climbable(vine_scene, x, top, length)
+		# В зоне перехода шипы только на внешней стороне — приземление безопасно.
+		var landing_end := from.bottom_y + 60.0
+		_populate_vine(vine, top + 30.0, landing_end, dir)
+		_populate_vine(vine, landing_end + 40.0, vine.bottom_y - 50.0, 0)
+		_last = vine
+		return true
+	return false
 
 
 ## Шипы по лиане. only_side: 0 — любая сторона, -1/1 — только эта сторона.
@@ -120,6 +133,71 @@ func _arc_dy(travel: float) -> float:
 ## 20 = отступ персонажа от лианы (11) + полуширина персонажа (4) и опоры (5).
 func _jump_drop(dist: float) -> float:
 	return _arc_dy(dist - 20.0)
+
+
+# --- Поиск места для опоры ---
+
+## Ищет место для новой опоры длиной length, в которую можно допрыгнуть с cur.
+## Возвращает {x, top, hit_y, dir, dist} или пустой словарь, если места нет.
+func _find_spot(cur: Climbable, start_y: float, dist_min: float, dist_max: float,
+		length: float, above_min: float, above_max: float, prefer_dir: int) -> Dictionary:
+	for attempt in PLACE_TRIES:
+		var dir: int = [-1, 1].pick_random()
+		if attempt >= SAME_DIR_AFTER and prefer_dir != 0:
+			dir = prefer_dir   # уходим дальше от уже поставленных блоков
+		var dist := randf_range(dist_min, dist_max)
+		var x := cur.position.x + dir * dist
+		var hit_y := start_y + _jump_drop(dist)
+		var top := hit_y - randf_range(above_min, above_max)
+		var rect := Rect2(x - Climbable.WIDTH / 2.0, top, Climbable.WIDTH, length)
+		if _is_free(rect) and _path_is_clear(cur, start_y, dir, dist):
+			return {"x": x, "top": top, "hit_y": hit_y, "dir": dir, "dist": dist}
+	return {}
+
+
+## Запасной вариант, если свободного места не нашлось: дальний прыжок в ту же сторону.
+func _forced_spot(cur: Climbable, start_y: float, prefer_dir: int) -> Dictionary:
+	var dir: int = prefer_dir if prefer_dir != 0 else [-1, 1].pick_random()
+	var dist := 75.0
+	var hit_y := start_y + _jump_drop(dist)
+	return {"x": cur.position.x + dir * dist, "top": hit_y - 20.0, "hit_y": hit_y, "dir": dir, "dist": dist}
+
+
+## Не задевает ли прямоугольник (с зазором GAP) уже стоящие опоры.
+func _is_free(rect: Rect2) -> bool:
+	var area := rect.grow_individual(GAP.x, GAP.y, GAP.x, GAP.y)
+	for c in _climbables():
+		if area.intersects(_rect_of(c)):
+			return false
+	return true
+
+
+## Не врежется ли персонаж в другую опору по дороге (проверяем точки дуги прыжка).
+func _path_is_clear(cur: Climbable, start_y: float, dir: int, dist: float) -> bool:
+	var travel := dist - 20.0
+	var x0 := cur.position.x + dir * Player.SIDE_OFFSET
+	var others: Array = _climbables()
+	others.erase(cur)
+	for i in range(1, 9):
+		var tx := travel * i / 8.0
+		var body := Rect2(x0 + dir * tx - 4.0, start_y + _arc_dy(tx) - 5.0, 8.0, 10.0)
+		for c in others:
+			if body.intersects(_rect_of(c)):
+				return false
+	return true
+
+
+func _climbables() -> Array:
+	var result: Array = []
+	var children: Array = get_children()
+	for child in children:
+		if child is Climbable and not child.is_queued_for_deletion() and not child.broken:
+			result.append(child)
+	return result
+
+
+func _rect_of(c) -> Rect2:
+	return Rect2(c.position.x - Climbable.WIDTH / 2.0, c.top_y, Climbable.WIDTH, c.length)
 
 
 # --- Создание объектов ---

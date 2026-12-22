@@ -11,11 +11,15 @@ const CAMERA_DEAD_ZONE := 20.0    # насколько персонаж може
 const CAMERA_FOLLOW_X := 7.0      # скорость подгонки камеры по X (плавно, но быстро)
 const CAMERA_FOLLOW_Y := 12.0
 const AIR_CAMERA_SPEED := 140.0   # в полёте камера медленнее падения — промах уходит за экран
-const COMBO_STOP_TIME := 0.6      # столько секунд стоять на месте — и комбо сгорает
+const COMBO_TIERS := [50, 100, 250]   # на этих значениях комбо звучит фанфара
 const BASE_SPEED := 150.0
 const MAX_EXTRA_SPEED := 110.0
 const CONTINUE_COST := 100        # цена продолжения после смерти
 const EXPLOSION := preload("res://scenes/explosion.tscn")
+
+## Сколько секунд можно стоять на месте, прежде чем комбо сгорит.
+## Ближе к концу этого времени число тускнеет и мигает.
+@export var combo_grace := 1.6
 
 @onready var player: Player = $Player
 @onready var level = $Level
@@ -162,14 +166,15 @@ func _update_playing(delta: float) -> void:
 	max_depth = maxf(max_depth, player.position.y)
 	# Чем глубже, тем выше максимальная скорость.
 	player.max_speed = BASE_SPEED + minf(MAX_EXTRA_SPEED, max_depth * 0.02)
-	# Комбо живёт, пока игрок не стоит на месте дольше COMBO_STOP_TIME.
+	# Комбо живёт, пока игрок не стоит на месте дольше combo_grace.
 	if player.is_stationary():
 		stop_timer += delta
 	else:
 		stop_timer = 0.0
-	if combo > 0 and stop_timer >= COMBO_STOP_TIME:
+	if combo > 0 and stop_timer >= combo_grace:
 		combo = 0
-	hud.update_stats(get_score(), coins, combo)
+	var warning := clampf(stop_timer / combo_grace, 0.0, 1.0) if combo >= 2 else 0.0
+	hud.update_stats(get_score(), coins, combo, warning)
 
 
 func get_score() -> int:
@@ -232,17 +237,23 @@ func _check_out_of_screen() -> void:
 
 func _on_spike_dodged() -> void:
 	if state == State.PLAYING and not player.is_stationary():
-		combo += 1
-		bonus += combo
+		_add_combo()
 
 
 func _on_player_landed() -> void:
 	if state == State.PLAYING:
-		combo += 1
-		bonus += combo
+		_add_combo()
+
+
+func _add_combo() -> void:
+	combo += 1
+	bonus += combo
+	if combo in COMBO_TIERS:
+		Sfx.play("Combo")
 
 
 func _on_coin_collected() -> void:
+	Sfx.play("Coin")
 	coins += 1
 	coins_unbanked += 1
 	bonus += 5
@@ -251,6 +262,7 @@ func _on_coin_collected() -> void:
 func _on_player_died() -> void:
 	state = State.GAME_OVER
 	shake = 4.0
+	Sfx.play("Explosion")
 	var boom = EXPLOSION.instantiate()
 	boom.position = player.position
 	boom.color = GameData.get_selected_skin().color   # пиксели цвета скина

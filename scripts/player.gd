@@ -6,8 +6,7 @@ extends Area2D
 ## Управление:
 ##   descend (удерживать)  — скользить вниз; отпустил — мгновенная остановка
 ##   go_left / go_right    — в сторону через лиану: сменить сторону;
-##                           от лианы: прыжок (на краю лианы и на блоке — одно
-##                           нажатие, на середине длинной лианы — двойное)
+##                           от лианы: прыжок (одно нажатие, в любом месте)
 ##   switch_side           — одна кнопка (телефон, пробел): нажатие меняет сторону,
 ##                           двойное нажатие — прыжок в сторону, где стоял
 
@@ -38,7 +37,6 @@ var velocity := Vector2.ZERO   # скорость в полёте
 var active := false     # false в меню — персонаж не управляется
 var invulnerable := 0.0 # мигает и не боится шипов после продолжения
 
-var _last_outward_press := -10.0
 var _last_switch_press := -10.0
 var _side_before_switch := -1
 var _ignore: Climbable   # от чего только что оттолкнулись
@@ -91,24 +89,21 @@ func _process_cling(delta: float) -> void:
 func _read_input() -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	if Input.is_action_just_pressed("go_left"):
-		_press_direction(-1, now)
+		_press_direction(-1)
 	elif Input.is_action_just_pressed("go_right"):
-		_press_direction(1, now)
+		_press_direction(1)
 	elif Input.is_action_just_pressed("switch_side"):
 		_press_switch(now)
 
 
-func _press_direction(dir: int, now: float) -> void:
+func _press_direction(dir: int) -> void:
 	if dir != side:
 		# Нажали в сторону лианы — переходим на другую сторону.
 		side = dir
-		_last_outward_press = -10.0
-		return
-	# Нажали «наружу», от лианы.
-	if anchor.is_short or is_at_edge() or now - _last_outward_press <= DOUBLE_PRESS_TIME:
-		_jump(dir)
+		Sfx.play("Switch")
 	else:
-		_last_outward_press = now   # ждём второе нажатие
+		# Нажали от лианы — прыжок.
+		_jump(dir)
 
 
 func _press_switch(now: float) -> void:
@@ -121,6 +116,7 @@ func _press_switch(now: float) -> void:
 		_last_switch_press = now
 		_side_before_switch = side
 		side = -side
+		Sfx.play("Switch")
 
 
 func _jump(dir: int) -> void:
@@ -128,6 +124,7 @@ func _jump(dir: int) -> void:
 	_leave_anchor()
 	state = State.AIR
 	velocity = Vector2(jump_speed_x * dir, jump_speed_y)
+	Sfx.play("Jump")
 
 
 func _start_fall() -> void:
@@ -164,11 +161,11 @@ func _attach(target) -> void:
 	speed = 0.0
 	side = 1 if position.x > target.position.x else -1
 	position.y = clampf(position.y, target.top_y, target.bottom_y)
-	_last_outward_press = -10.0
 	_last_switch_press = -10.0
 	if not target.crumbling:
 		last_safe_anchor = target
 	target.on_grabbed()
+	Sfx.play("Land")
 	landed.emit()
 
 
