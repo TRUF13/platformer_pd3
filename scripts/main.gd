@@ -3,7 +3,7 @@ extends Node2D
 ## счёт, комбо и сохранение рекорда.
 ## Сцена: scenes/main.tscn
 
-enum State { MENU, PLAYING, GAME_OVER }
+enum State { MENU, PLAYING, PAUSED, GAME_OVER }
 
 const SAVE_PATH := "user://save.cfg"
 const VIEW_SIZE := Vector2(180, 320)
@@ -45,6 +45,8 @@ func _ready() -> void:
 	player.coin_collected.connect(_on_coin_collected)
 	player.landed.connect(_on_player_landed)
 	level.spike_dodged.connect(_on_spike_dodged)
+	hud.pause_toggled.connect(_on_pause_toggled)
+	hud.menu_pressed.connect(_on_menu_pressed)
 	_go_to_menu()
 
 
@@ -88,6 +90,7 @@ func _start_requested() -> bool:
 # --- Состояния ---
 
 func _go_to_menu() -> void:
+	get_tree().paused = false
 	state = State.MENU
 	_reset_run()
 	player.active = false
@@ -115,6 +118,24 @@ func _reset_run() -> void:
 	player.place_on(level.first_vine, level.first_vine.top_y + 30.0)
 	_snap_camera()
 	hud.update_stats(0, 0, 0)
+
+
+## Пауза: дерево сцены останавливается, работает только HUD (Process Mode: Always).
+func _on_pause_toggled() -> void:
+	if state == State.PLAYING:
+		_set_paused(true)
+	elif state == State.PAUSED:
+		_set_paused(false)
+
+
+func _set_paused(paused: bool) -> void:
+	state = State.PAUSED if paused else State.PLAYING
+	get_tree().paused = paused
+	hud.show_pause(paused)
+
+
+func _on_menu_pressed() -> void:
+	_go_to_menu()
 
 
 func _update_playing(delta: float) -> void:
@@ -248,6 +269,7 @@ func _ensure_input_actions() -> void:
 		"go_left": [KEY_A, KEY_LEFT],
 		"go_right": [KEY_D, KEY_RIGHT],
 		"switch_side": [KEY_SPACE],
+		"pause": [KEY_P, KEY_ESCAPE],
 	}
 	for action in actions:
 		if InputMap.has_action(action):

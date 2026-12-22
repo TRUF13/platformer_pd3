@@ -2,91 +2,126 @@
 
 [ext_resource type="Script" path="res://scripts/hud.gd" id="1_script"]
 [ext_resource type="Texture2D" path="res://assets/coin.png" id="2_coin"]
+[ext_resource type="Theme" path="res://ui/ui_theme.tres" id="3_theme"]
+[ext_resource type="Script" path="res://scripts/pixel_number.gd" id="4_number"]
+[ext_resource type="Script" path="res://scripts/combo_display.gd" id="5_combo"]
+[ext_resource type="Texture2D" path="res://assets/ui/pause.png" id="6_pause"]
+[ext_resource type="Texture2D" path="res://assets/ui/pause_pressed.png" id="7_pause_p"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_coin_icon"]
 atlas = ExtResource("2_coin")
 region = Rect2(0, 0, 8, 8)
 
+[sub_resource type="Gradient" id="Gradient_fire"]
+offsets = PackedFloat32Array(0, 0.35, 1)
+colors = PackedColorArray(1, 0.97, 0.65, 1, 1, 0.62, 0.12, 0.95, 0.85, 0.15, 0.05, 0)
+
 [node name="HUD" type="CanvasLayer"]
+process_mode = 3
 layer = 4
 script = ExtResource("1_script")
 
-[node name="Score" type="Label" parent="."]
-offset_left = 6.0
-offset_top = 3.0
-offset_right = 96.0
-offset_bottom = 21.0
-theme_override_colors/font_outline_color = Color(0.1, 0.08, 0.14, 1)
-theme_override_constants/outline_size = 3
-theme_override_font_sizes/font_size = 12
-text = "0"
+[node name="Root" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme = ExtResource("3_theme")
 
-[node name="CoinIcon" type="TextureRect" parent="."]
-offset_left = 140.0
-offset_top = 8.0
-offset_right = 148.0
-offset_bottom = 16.0
+[node name="Score" type="Node2D" parent="Root"]
+position = Vector2(5, 5)
+script = ExtResource("4_number")
+
+[node name="CoinIcon" type="TextureRect" parent="Root"]
+layout_mode = 0
+offset_left = 120.0
+offset_top = 5.0
+offset_right = 128.0
+offset_bottom = 13.0
+mouse_filter = 2
 texture = SubResource("AtlasTexture_coin_icon")
 
-[node name="Coins" type="Label" parent="."]
-offset_left = 150.0
-offset_top = 3.0
-offset_right = 178.0
-offset_bottom = 21.0
-theme_override_colors/font_outline_color = Color(0.1, 0.08, 0.14, 1)
-theme_override_constants/outline_size = 3
-theme_override_font_sizes/font_size = 12
-text = "0"
+[node name="Coins" type="Node2D" parent="Root"]
+position = Vector2(130, 5)
+script = ExtResource("4_number")
 
-[node name="Combo" type="Label" parent="."]
+[node name="PauseButton" type="TextureButton" parent="Root"]
 visible = false
-offset_top = 40.0
-offset_right = 180.0
-offset_bottom = 58.0
-theme_override_colors/font_color = Color(1, 0.82, 0.25, 1)
-theme_override_colors/font_outline_color = Color(0.1, 0.08, 0.14, 1)
-theme_override_constants/outline_size = 3
-theme_override_font_sizes/font_size = 11
-text = "КОМБО x2"
-horizontal_alignment = 1
+layout_mode = 0
+offset_left = 162.0
+offset_top = 3.0
+offset_right = 176.0
+offset_bottom = 17.0
+focus_mode = 0
+texture_normal = ExtResource("6_pause")
+texture_pressed = ExtResource("7_pause_p")
 
-[node name="MenuPanel" type="ColorRect" parent="."]
+[node name="Combo" type="Node2D" parent="Root"]
+visible = false
+position = Vector2(90, 24)
+script = ExtResource("5_combo")
+
+[node name="Fire" type="CPUParticles2D" parent="Root/Combo"]
+position = Vector2(0, 17)
+emitting = false
+amount = 40
+lifetime = 0.7
+emission_shape = 3
+emission_rect_extents = Vector2(12, 2)
+direction = Vector2(0, -1)
+spread = 15.0
+gravity = Vector2(0, -60)
+initial_velocity_min = 15.0
+initial_velocity_max = 35.0
+scale_amount_min = 1.0
+scale_amount_max = 2.5
+color_ramp = SubResource("Gradient_fire")
+
+[node name="Number" type="Node2D" parent="Root/Combo"]
+script = ExtResource("4_number")
+pixel_scale = 2
+align = 1
+
+[node name="MenuPanel" type="ColorRect" parent="Root"]
+layout_mode = 0
 offset_right = 180.0
 offset_bottom = 320.0
 mouse_filter = 2
 color = Color(0.06, 0.05, 0.1, 0.78)
 
-[node name="Title" type="Label" parent="MenuPanel"]
+[node name="Title" type="Label" parent="Root/MenuPanel"]
 layout_mode = 0
 offset_top = 60.0
 offset_right = 180.0
 offset_bottom = 90.0
 theme_override_colors/font_color = Color(0.37, 0.81, 0.43, 1)
-theme_override_colors/font_outline_color = Color(0.1, 0.08, 0.14, 1)
 theme_override_constants/outline_size = 4
 theme_override_font_sizes/font_size = 20
 text = "LIANA DROP"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="Hint" type="Label" parent="MenuPanel"]
+[node name="Hint" type="Label" parent="Root/MenuPanel"]
 layout_mode = 0
 offset_left = 8.0
 offset_top = 100.0
 offset_right = 172.0
 offset_bottom = 210.0
-theme_override_font_sizes/font_size = 9
 text = "ПК: S / вниз — скользить
 A, D / стрелки — сторона
 от лианы 2 раза — прыжок
 на краю лианы — 1 раз
+P / Esc — пауза
 
 Телефон: левая — скользить,
 правая — сторона, 2 раза — прыжок"
 horizontal_alignment = 1
 autowrap_mode = 3
 
-[node name="Start" type="Label" parent="MenuPanel"]
+[node name="Start" type="Label" parent="Root/MenuPanel"]
 layout_mode = 0
 offset_top = 215.0
 offset_right = 180.0
@@ -96,36 +131,69 @@ theme_override_font_sizes/font_size = 10
 text = "Нажми, чтобы начать"
 horizontal_alignment = 1
 
-[node name="Best" type="Label" parent="MenuPanel"]
+[node name="Best" type="Label" parent="Root/MenuPanel"]
 layout_mode = 0
 offset_top = 238.0
 offset_right = 180.0
 offset_bottom = 256.0
-theme_override_font_sizes/font_size = 9
 text = "Рекорд: 0"
 horizontal_alignment = 1
 
-[node name="GameOverPanel" type="ColorRect" parent="."]
+[node name="PausePanel" type="ColorRect" parent="Root"]
 visible = false
+layout_mode = 0
+offset_right = 180.0
+offset_bottom = 320.0
+color = Color(0.06, 0.05, 0.1, 0.8)
+
+[node name="Title" type="Label" parent="Root/PausePanel"]
+layout_mode = 0
+offset_top = 96.0
+offset_right = 180.0
+offset_bottom = 120.0
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 16
+text = "ПАУЗА"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="ResumeButton" type="Button" parent="Root/PausePanel"]
+layout_mode = 0
+offset_left = 40.0
+offset_top = 136.0
+offset_right = 140.0
+offset_bottom = 156.0
+text = "ПРОДОЛЖИТЬ"
+
+[node name="MenuButton" type="Button" parent="Root/PausePanel"]
+layout_mode = 0
+offset_left = 40.0
+offset_top = 164.0
+offset_right = 140.0
+offset_bottom = 184.0
+text = "В МЕНЮ"
+
+[node name="GameOverPanel" type="ColorRect" parent="Root"]
+visible = false
+layout_mode = 0
 offset_right = 180.0
 offset_bottom = 320.0
 mouse_filter = 2
 color = Color(0.06, 0.05, 0.1, 0.78)
 
-[node name="Title" type="Label" parent="GameOverPanel"]
+[node name="Title" type="Label" parent="Root/GameOverPanel"]
 layout_mode = 0
 offset_top = 80.0
 offset_right = 180.0
 offset_bottom = 104.0
 theme_override_colors/font_color = Color(0.91, 0.29, 0.37, 1)
-theme_override_colors/font_outline_color = Color(0.1, 0.08, 0.14, 1)
 theme_override_constants/outline_size = 4
 theme_override_font_sizes/font_size = 16
 text = "ИГРА ОКОНЧЕНА"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="Result" type="Label" parent="GameOverPanel"]
+[node name="Result" type="Label" parent="Root/GameOverPanel"]
 layout_mode = 0
 offset_top = 115.0
 offset_right = 180.0
@@ -136,7 +204,7 @@ text = "Счёт: 0
 Монеты: 0"
 horizontal_alignment = 1
 
-[node name="Restart" type="Label" parent="GameOverPanel"]
+[node name="Restart" type="Label" parent="Root/GameOverPanel"]
 layout_mode = 0
 offset_top = 200.0
 offset_right = 180.0

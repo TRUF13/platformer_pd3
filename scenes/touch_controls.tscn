@@ -9,7 +9,7 @@
 radius = 30.0
 
 [node name="TouchControls" type="CanvasLayer"]
-layer = 5
+layer = 3
 
 [node name="DescendButton" type="TouchScreenButton" parent="."]
 position = Vector2(10, 266)
