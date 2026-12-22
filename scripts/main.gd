@@ -15,7 +15,6 @@ const COMBO_STOP_TIME := 0.6      # столько секунд стоять н�
 const BASE_SPEED := 150.0
 const MAX_EXTRA_SPEED := 110.0
 const CONTINUE_COST := 100        # цена продолжения после смерти
-const PLAYER_COLOR := Color(0.37, 0.81, 0.43)
 const EXPLOSION := preload("res://scenes/explosion.tscn")
 
 @onready var player: Player = $Player
@@ -46,11 +45,17 @@ func _ready() -> void:
 	hud.menu_pressed.connect(_go_to_menu)
 	hud.restart_pressed.connect(_restart)
 	hud.continue_pressed.connect(_on_continue)
+	hud.skin_changed.connect(_apply_skin)
+	_apply_skin()
 	_go_to_menu()
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	# Касание экрана или клик мышью тоже запускают игру из меню.
+func _unhandled_input(event) -> void:
+	# Касание экрана или клик мышью тоже запускают игру из меню
+	# (кроме нажатия на кнопку «Скины»).
+	if (event is InputEventScreenTouch or event is InputEventMouseButton) \
+			and hud.is_point_on_ui(event.position):
+		return
 	if event is InputEventScreenTouch and event.pressed:
 		_tap = true
 	elif event is InputEventMouseButton and event.pressed:
@@ -74,6 +79,8 @@ func _physics_process(delta: float) -> void:
 
 
 func _start_requested() -> bool:
+	if hud.is_blocking():
+		return false   # открыт магазин скинов
 	return _tap \
 		or Input.is_action_just_pressed("descend") \
 		or Input.is_action_just_pressed("go_left") \
@@ -169,6 +176,10 @@ func get_score() -> int:
 	return int(max_depth / 10.0) + bonus
 
 
+func _apply_skin() -> void:
+	player.set_skin(GameData.get_selected_skin().texture)
+
+
 # --- Камера ---
 
 func _update_camera(delta: float) -> void:
@@ -242,7 +253,7 @@ func _on_player_died() -> void:
 	shake = 4.0
 	var boom = EXPLOSION.instantiate()
 	boom.position = player.position
-	boom.color = PLAYER_COLOR
+	boom.color = GameData.get_selected_skin().color   # пиксели цвета скина
 	effects.add_child(boom)
 
 	combo = 0

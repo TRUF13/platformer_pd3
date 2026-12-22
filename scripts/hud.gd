@@ -1,6 +1,6 @@
 extends CanvasLayer
-## Интерфейс: счёт, монеты, комбо, лого и подсказка на старте, пауза
-## и экран проигрыша с продолжением за монеты.
+## Интерфейс: счёт, монеты, комбо, лого и подсказка на старте, магазин скинов,
+## пауза и экран проигрыша с продолжением за монеты.
 ## Сцена: scenes/hud.tscn. Работает и на паузе (Process Mode: Always),
 ## поэтому кнопки паузы нажимаются, когда игра остановлена.
 
@@ -8,6 +8,9 @@ signal pause_toggled
 signal menu_pressed
 signal restart_pressed
 signal continue_pressed
+signal skin_changed
+
+const SKIN_ROW := preload("res://scenes/skin_row.tscn")
 
 const HINT_PC := "S / вниз — скользить\nA, D — сменить сторону\nот лианы 2 раза — прыжок\nна краю лианы — 1 раз\nP — пауза"
 const HINT_PHONE := "Держи левую — скользить\nПравая — сменить сторону\nПравая 2 раза — прыжок"
@@ -23,6 +26,11 @@ const HINT_PHONE := "Держи левую — скользить\nПравая 
 @onready var menu_bar: Control = $Root/MenuBar
 @onready var best_label: Label = $Root/MenuBar/Best
 @onready var bank_label: Label = $Root/MenuBar/Bank
+@onready var skins_button: Button = $Root/MenuBar/SkinsButton
+@onready var skin_panel: Control = $Root/SkinPanel
+@onready var skin_bank: Label = $Root/SkinPanel/Bank
+@onready var skin_list: VBoxContainer = $Root/SkinPanel/List
+@onready var skin_close: Button = $Root/SkinPanel/CloseButton
 @onready var pause_panel: Control = $Root/PausePanel
 @onready var resume_button: Button = $Root/PausePanel/ResumeButton
 @onready var pause_menu_button: Button = $Root/PausePanel/MenuButton
@@ -35,6 +43,7 @@ const HINT_PHONE := "Держи левую — скользить\nПравая 
 
 var _logo_pos := Vector2.ZERO
 var _intro_tween: Tween
+var _skins_closed_at := -1000   # мс; чтобы нажатие «Назад» не запустило игру
 
 
 func _ready() -> void:
@@ -45,6 +54,8 @@ func _ready() -> void:
 	continue_button.pressed.connect(func(): continue_pressed.emit())
 	restart_button.pressed.connect(func(): restart_pressed.emit())
 	over_menu_button.pressed.connect(func(): menu_pressed.emit())
+	skins_button.pressed.connect(_open_skins)
+	skin_close.pressed.connect(_close_skins)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -58,6 +69,7 @@ func show_menu(best: int, bank: int) -> void:
 	if _intro_tween and _intro_tween.is_valid():
 		_intro_tween.kill()
 	_hide_panels()
+	skin_panel.hide()
 	top_bar.hide()
 	logo.position = _logo_pos
 	logo.modulate.a = 1.0
@@ -118,6 +130,51 @@ func show_game_over(score: int, best: int, run_coins: int, bank: int,
 	combo.set_combo(0)
 	over_panel.show()
 	restart_button.grab_focus()
+
+
+# --- Магазин скинов ---
+
+## true, пока открыт магазин (и чуть после закрытия) — игра не стартует.
+func is_blocking() -> bool:
+	return skin_panel.visible or Time.get_ticks_msec() - _skins_closed_at < 250
+
+
+## Нажатие пришлось на кнопку меню — это не старт игры.
+func is_point_on_ui(point: Vector2) -> bool:
+	return menu_bar.visible and skins_button.get_global_rect().has_point(point)
+
+
+func _open_skins() -> void:
+	skin_panel.show()
+	_rebuild_skins()
+	skin_close.grab_focus()
+
+
+func _close_skins() -> void:
+	skin_panel.hide()
+	skin_close.release_focus()
+	_skins_closed_at = Time.get_ticks_msec()
+	bank_label.text = "Монеты: %d" % GameData.total_coins
+
+
+func _rebuild_skins() -> void:
+	for child in skin_list.get_children():
+		skin_list.remove_child(child)
+		child.queue_free()
+	skin_bank.text = "Монеты: %d" % GameData.total_coins
+	for skin in GameData.SKINS:
+		var row = SKIN_ROW.instantiate()
+		skin_list.add_child(row)
+		row.setup(skin, GameData.is_owned(skin.id), GameData.selected == skin.id, GameData.total_coins)
+		row.action_pressed.connect(_on_skin_action)
+
+
+## Купленный скин — надеть, некупленный — купить и надеть.
+func _on_skin_action(skin_id: String) -> void:
+	if GameData.is_owned(skin_id) or GameData.buy(skin_id):
+		GameData.select(skin_id)
+		skin_changed.emit()
+	_rebuild_skins()
 
 
 func _hide_panels() -> void:

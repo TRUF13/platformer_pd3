@@ -158,6 +158,15 @@ offset_bottom = 44.0
 text = "Монеты: 0"
 horizontal_alignment = 1
 
+[node name="SkinsButton" type="Button" parent="Root/MenuBar"]
+layout_mode = 0
+offset_left = 56.0
+offset_top = 47.0
+offset_right = 124.0
+offset_bottom = 65.0
+focus_mode = 0
+text = "СКИНЫ"
+
 [node name="PausePanel" type="ColorRect" parent="Root"]
 visible = false
 layout_mode = 0
@@ -246,3 +255,46 @@ offset_top = 208.0
 offset_right = 154.0
 offset_bottom = 228.0
 text = "В МЕНЮ"
+
+[node name="SkinPanel" type="ColorRect" parent="Root"]
+visible = false
+layout_mode = 0
+offset_right = 180.0
+offset_bottom = 320.0
+color = Color(0.06, 0.05, 0.1, 0.94)
+
+[node name="Title" type="Label" parent="Root/SkinPanel"]
+layout_mode = 0
+offset_top = 26.0
+offset_right = 180.0
+offset_bottom = 50.0
+theme_override_colors/font_color = Color(1, 0.82, 0.25, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 16
+text = "СКИНЫ"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Bank" type="Label" parent="Root/SkinPanel"]
+layout_mode = 0
+offset_top = 52.0
+offset_right = 180.0
+offset_bottom = 64.0
+text = "Монеты: 0"
+horizontal_alignment = 1
+
+[node name="List" type="VBoxContainer" parent="Root/SkinPanel"]
+layout_mode = 0
+offset_left = 10.0
+offset_top = 72.0
+offset_right = 170.0
+offset_bottom = 216.0
+theme_override_constants/separation = 4
+
+[node name="CloseButton" type="Button" parent="Root/SkinPanel"]
+layout_mode = 0
+offset_left = 50.0
+offset_top = 226.0
+offset_right = 130.0
+offset_bottom = 246.0
+text = "НАЗАД"

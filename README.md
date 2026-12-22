@@ -41,11 +41,13 @@ scenes/
   explosion.tscn       взрыв персонажа
   hud.tscn             интерфейс
   touch_controls.tscn  сенсорные кнопки
+  skin_row.tscn        строка магазина скинов
+skins/                 скины (*.tres, ресурс SkinData)
 scripts/               по скрипту на сцену
   pixel_number.gd      число пиксельным шрифтом
   combo_display.gd     комбо с подсветкой и огнём
 ui/ui_theme.tres       стиль кнопок и надписей
-scripts/game_data.gd   Autoload GameData: рекорд, монеты, сохранение
+scripts/game_data.gd   Autoload GameData: рекорд, монеты, скины, сохранение
 assets/                пиксельные спрайты
 ```
 
@@ -66,6 +68,9 @@ Main (Node2D) ─ main.gd               состояния игры, камер�
 `climbable.gd`. Флаги `is_short` и `crumbling` в инспекторе задают тип.
 
 ### Что настраивается в инспекторе
+
+- **Скины** (`skins/*.tres`): название, цена, спрайт, цвет взрыва.
+  Новый скин: скопируйте `.tres`, поменяйте поля и добавьте его в `GameData.SKINS`.
 
 - **Player**: `acceleration`, `max_speed`, `jump_speed_x`, `jump_speed_y`, `fall_gravity`.
 - **Level**: `spawn_ahead`, `first_vine_length`, `min_spike_gap`, `coin_chance`,

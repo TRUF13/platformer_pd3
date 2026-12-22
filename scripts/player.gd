@@ -174,6 +174,10 @@ func _attach(target) -> void:
 
 # --- Публичные функции для main.gd ---
 
+func set_skin(texture: Texture2D) -> void:
+	sprite.texture = texture
+
+
 func place_on(target: Climbable, y: float) -> void:
 	anchor = target
 	last_safe_anchor = target
