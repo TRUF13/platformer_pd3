@@ -1,121 +1,82 @@
-# Liana Drop — MVP
+# Liana Drop
 
-Вертикальный пиксельный платформер на **Godot 4**. Персонаж спускается по шесту,
-игрок сам управляет спуском и меняет сторону шеста, чтобы уворачиваться от шипов.
+Вертикальный пиксельный платформер на **Godot 4**. Персонаж спускается по лианам,
+уворачивается от шипов, меняя сторону, и перепрыгивает между лианами и блоками.
 
-## Что есть в MVP
-
-- спуск по удержанию кнопки и скольжение по инерции после отпускания;
-- смена стороны шеста;
-- шипы (касание = проигрыш) и монеты;
-- комбо за увороты без остановки (полная остановка сбрасывает комбо);
-- рост скорости с глубиной и бесконечная генерация препятствий;
-- счёт, рекорд и монеты сохраняются между запусками;
-- управление на ПК и сенсорные кнопки на телефоне.
+Что нового в каждой версии — в [CHANGELOG.md](CHANGELOG.md).
 
 ## Управление
 
 | Действие | ПК | Телефон |
 |---|---|---|
-| Спуск (удерживать) | `S` / `↓` | левая кнопка |
-| Влево | `A` / `←` | — |
-| Вправо | `D` / `→` | — |
-| Сменить сторону | `Пробел` | правая кнопка |
+| Скользить вниз (удерживать) | `S` / `↓` | левая кнопка |
+| Сменить сторону | `A` / `D`, стрелки (в сторону лианы) | правая кнопка |
+| Прыжок на краю лианы или с блока | `A` / `D` от лианы, 1 раз | правая кнопка 2 раза |
+| Прыжок с середины лианы | `A` / `D` от лианы, 2 раза | правая кнопка 2 раза |
+| Сменить сторону одной кнопкой | `Пробел` (2 раза — прыжок) | — |
 
-Отпустил спуск — персонаж плавно тормозит.
+Отпустил спуск — персонаж сразу останавливается.
 
-Все клавиши заданы в **Project → Project Settings → Input Map** как действия
+Клавиши заданы в **Project → Project Settings → Input Map** как действия
 `descend`, `go_left`, `go_right`, `switch_side`. Код читает только действия,
-а не конкретные клавиши. Сенсорные кнопки (`TouchScreenButton`) отправляют
-те же действия, поэтому логика игры одна для ПК и телефона.
-На ПК сенсорные кнопки скрыты автоматически (`Visibility Mode: Touchscreen Only`).
+а сенсорные кнопки (`TouchScreenButton`) отправляют те же действия,
+поэтому логика игры одна для ПК и телефона.
 
 ## Как открыть
 
-1. Запустите Godot 4 → **Import** → выберите файл `project.godot`.
-2. Откройте проект и нажмите **F5** (запуск главной сцены `scenes/main.tscn`).
+1. Godot 4 → **Import** → выберите `project.godot`.
+2. **F5** — запуск главной сцены `scenes/main.tscn`.
 
-## Структура проекта
-
-```
-liana-drop/
-├── project.godot          настройки: окно 180×320, пиксельный рендер, Input Map
-├── scenes/
-│   ├── main.tscn          главная сцена — собирает всё вместе
-│   ├── player.tscn        персонаж
-│   ├── spike.tscn         шип
-│   ├── coin.tscn          монета
-│   ├── hud.tscn           интерфейс: счёт, комбо, меню, экран проигрыша
-│   └── touch_controls.tscn сенсорные кнопки
-├── scripts/               по скрипту на каждую сцену/узел
-└── assets/                пиксельные спрайты (PNG)
-```
-
-### Дерево главной сцены `main.tscn`
+## Структура
 
 ```
-Main (Node2D) ─ main.gd          состояния игры, камера, счёт, сохранение
-├── Background (Parallax2D)       фон, двигается медленнее камеры
-│   └── Tile (Sprite2D)
-├── Pole (Sprite2D) ─ pole.gd     бесконечный шест из повторяющегося тайла
-├── Spawner (Node2D) ─ spawner.gd генерация шипов и монет
+scenes/
+  main.tscn            главная сцена — собирает всё вместе
+  player.tscn          персонаж
+  vine.tscn            длинная лиана
+  block.tscn           короткий блок
+  spike.tscn, coin.tscn
+  explosion.tscn       взрыв персонажа
+  hud.tscn             интерфейс
+  touch_controls.tscn  сенсорные кнопки
+scripts/               по скрипту на сцену
+assets/                пиксельные спрайты
+```
+
+### Дерево `main.tscn`
+
+```
+Main (Node2D) ─ main.gd               состояния игры, камера, счёт
+├── Background (Parallax2D)            фон
+├── Level (Node2D) ─ level_generator.gd   лианы, блоки, шипы, монеты
 ├── Player (player.tscn)
+├── Effects (Node2D)                   сюда добавляются взрывы
 ├── Camera2D
-├── HUD (hud.tscn)
-└── TouchControls (touch_controls.tscn)
+├── TouchControls (touch_controls.tscn)
+└── HUD (hud.tscn)
 ```
 
-### Сцены-объекты
+Лиана и блок — одна и та же сцена-основа: `Area2D` со скриптом `climbable.gd`.
+Флаг `is_short` в инспекторе превращает её в блок.
 
-```
-Player (Area2D) ─ player.gd       Spike (Area2D) ─ spike.gd   [группа hazards]
-├── Sprite2D (2 кадра)            ├── Sprite2D
-└── CollisionShape2D              └── CollisionShape2D
+### Что настраивается в инспекторе
 
-Coin (Area2D) ─ coin.gd   [группа coins]
-├── Sprite2D (4 кадра вращения)
-└── CollisionShape2D
-```
-
-Столкновения работают через сигнал `area_entered` у игрока: если задета
-область из группы `hazards` — проигрыш, из группы `coins` — монета собрана.
-
-### Что можно настроить без кода (в инспекторе)
-
-- **Player**: `acceleration`, `friction` (сила инерции), `max_speed`, `switch_speed`;
-- **Spawner**: `first_row_y`, `min_gap` (расстояние между шипами), `coin_chance`.
+- **Player**: `acceleration`, `max_speed`, `jump_speed_x`, `jump_speed_y`, `fall_gravity`.
+- **Level**: `spawn_ahead`, `first_vine_length`, `min_spike_gap`, `coin_chance`.
 
 ## Выложить на GitHub
 
 ```bash
-cd liana-drop
-git init
 git add .
-git commit -m "MVP: спуск, смена сторон, шипы, монеты, комбо"
-git branch -M main
-git remote add origin https://github.com/ВАШ_ЛОГИН/liana-drop.git
-git push -u origin main
+git commit -m "сообщение из CHANGELOG"
+git push
 ```
 
-Папка `.godot/` в репозиторий не попадает (см. `.gitignore`): это кэш,
-Godot создаст его сам при открытии проекта.
+Папка `.godot/` в репозиторий не попадает (см. `.gitignore`).
 
 ## Играбельная версия по ссылке (GitHub Pages)
 
-1. В Godot: **Editor → Manage Export Templates → Download and Install**.
-2. **Project → Export → Add… → Web**.
-3. В настройках пресета **выключите Thread Support** — так игра работает
-   на GitHub Pages без дополнительных настроек сервера.
-4. **Export Project** → сохраните в папку `docs/` под именем `index.html`.
-5. Закоммитьте папку `docs/` и сделайте `git push`.
-6. На GitHub: **Settings → Pages → Deploy from a branch → `main` / `/docs`**.
-
-Через минуту игра откроется по адресу `https://ВАШ_ЛОГИН.github.io/liana-drop/`,
-в том числе с телефона.
-
-## Что дальше (после MVP)
-
-- переход между лианами и пропасть в конце шеста;
-- участки с прыжками по платформам;
-- магазин: замедление и возрождение за монеты (`total_coins` уже сохраняется);
-- смена окружения с глубиной, звуки, обучающий уровень.
+1. **Editor → Manage Export Templates → Download and Install**.
+2. **Project → Export → Add… → Web**, выключите **Thread Support**.
+3. **Export Project** в папку `docs/` с именем `index.html`, закоммитьте `docs/`.
+4. На GitHub: **Settings → Pages → Deploy from a branch → `main` / `/docs`**.

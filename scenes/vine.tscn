@@ -1,0 +1,28 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/climbable.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/vine.png" id="2_tex"]
+[ext_resource type="Texture2D" path="res://assets/vine_end.png" id="3_end"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
+resource_local_to_scene = true
+size = Vector2(10, 200)
+
+[node name="Vine" type="Area2D" groups=["climbables"]]
+script = ExtResource("1_script")
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+texture_repeat = 2
+texture = ExtResource("2_tex")
+centered = false
+offset = Vector2(-5, 0)
+region_enabled = true
+region_rect = Rect2(0, 0, 10, 200)
+
+[node name="End" type="Sprite2D" parent="."]
+position = Vector2(0, 203)
+texture = ExtResource("3_end")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, 100)
+shape = SubResource("RectangleShape2D_body")

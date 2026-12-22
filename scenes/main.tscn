@@ -2,9 +2,9 @@
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
 [ext_resource type="Texture2D" path="res://assets/bg_tile.png" id="2_bg"]
-[ext_resource type="Script" path="res://scripts/pole.gd" id="3_pole"]
-[ext_resource type="Texture2D" path="res://assets/pole.png" id="4_pole"]
-[ext_resource type="Script" path="res://scripts/spawner.gd" id="5_spawner"]
+[ext_resource type="Script" path="res://scripts/level_generator.gd" id="3_level"]
+[ext_resource type="PackedScene" path="res://scenes/vine.tscn" id="4_vine"]
+[ext_resource type="PackedScene" path="res://scenes/block.tscn" id="5_block"]
 [ext_resource type="PackedScene" path="res://scenes/spike.tscn" id="6_spike"]
 [ext_resource type="PackedScene" path="res://scenes/coin.tscn" id="7_coin"]
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="8_player"]
@@ -15,25 +15,18 @@
 script = ExtResource("1_main")
 
 [node name="Background" type="Parallax2D" parent="."]
-scroll_scale = Vector2(1, 0.4)
-repeat_size = Vector2(0, 64)
+scroll_scale = Vector2(0.5, 0.4)
+repeat_size = Vector2(180, 64)
 repeat_times = 4
 
 [node name="Tile" type="Sprite2D" parent="Background"]
 texture = ExtResource("2_bg")
 centered = false
 
-[node name="Pole" type="Sprite2D" parent="."]
-texture_repeat = 2
-position = Vector2(85, -16)
-texture = ExtResource("4_pole")
-centered = false
-region_enabled = true
-region_rect = Rect2(0, 0, 10, 368)
-script = ExtResource("3_pole")
-
-[node name="Spawner" type="Node2D" parent="."]
-script = ExtResource("5_spawner")
+[node name="Level" type="Node2D" parent="."]
+script = ExtResource("3_level")
+vine_scene = ExtResource("4_vine")
+block_scene = ExtResource("5_block")
 spike_scene = ExtResource("6_spike")
 coin_scene = ExtResource("7_coin")
 player_path = NodePath("../Player")
@@ -41,9 +34,11 @@ player_path = NodePath("../Player")
 [node name="Player" parent="." instance=ExtResource("8_player")]
 position = Vector2(79, 0)
 
+[node name="Effects" type="Node2D" parent="."]
+
 [node name="Camera2D" type="Camera2D" parent="."]
 position = Vector2(90, 70)
 
-[node name="HUD" parent="." instance=ExtResource("9_hud")]
-
 [node name="TouchControls" parent="." instance=ExtResource("10_touch")]
+
+[node name="HUD" parent="." instance=ExtResource("9_hud")]

@@ -7,25 +7,34 @@ enum State { MENU, PLAYING, GAME_OVER }
 
 const SAVE_PATH := "user://save.cfg"
 const VIEW_SIZE := Vector2(180, 320)
-const PLAYER_SCREEN_Y := 90.0    # на какой высоте экрана держим персонажа
-const COMBO_MIN_SPEED := 40.0    # комбо растёт, только если игрок не тормозит
-const BASE_SPEED := 150.0        # стартовая макс. скорость спуска
-const MAX_EXTRA_SPEED := 110.0   # насколько она может вырасти с глубиной
+const PLAYER_SCREEN_Y := 90.0     # на какой высоте экрана держим персонажа
+const CAMERA_DEAD_ZONE := 20.0    # насколько персонаж может отойти от центра по X
+const CAMERA_FOLLOW_X := 7.0      # скорость подгонки камеры по X (плавно, но быстро)
+const CAMERA_FOLLOW_Y := 12.0
+const AIR_CAMERA_SPEED := 140.0   # в полёте камера медленнее падения — промах уходит за экран
+const COMBO_STOP_TIME := 0.6      # столько секунд стоять на месте — и комбо сгорает
+const BASE_SPEED := 150.0
+const MAX_EXTRA_SPEED := 110.0
+const PLAYER_COLOR := Color(0.37, 0.81, 0.43)
+const EXPLOSION := preload("res://scenes/explosion.tscn")
 
 @onready var player: Player = $Player
+@onready var level = $Level
 @onready var camera: Camera2D = $Camera2D
-@onready var spawner = $Spawner
-@onready var pole = $Pole
+@onready var effects: Node2D = $Effects
 @onready var hud = $HUD
 
-var state: State = State.MENU
+var state := State.MENU
 var bonus := 0        # очки за комбо и монеты
 var combo := 0
 var coins := 0
 var best := 0
-var total_coins := 0  # копятся между забегами (пригодятся для магазина)
+var total_coins := 0  # копятся между забегами
+var max_depth := 0.0
+var stop_timer := 0.0
 var shake := 0.0
 var over_timer := 0.0
+var _recentering := false
 var _tap := false
 
 
@@ -34,12 +43,13 @@ func _ready() -> void:
 	_load_progress()
 	player.died.connect(_on_player_died)
 	player.coin_collected.connect(_on_coin_collected)
-	spawner.spike_dodged.connect(_on_spike_dodged)
+	player.landed.connect(_on_player_landed)
+	level.spike_dodged.connect(_on_spike_dodged)
 	_go_to_menu()
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	# Касание экрана или клик мышью тоже запускают игру из меню.
+	# Касание экрана или клик мышью тоже запускают игру.
 	if event is InputEventScreenTouch and event.pressed:
 		_tap = true
 	elif event is InputEventMouseButton and event.pressed:
@@ -50,74 +60,139 @@ func _process(delta: float) -> void:
 	match state:
 		State.MENU:
 			if _start_requested():
-				_start_game()
+				_begin_run()
 		State.PLAYING:
-			_update_playing()
+			_update_playing(delta)
 		State.GAME_OVER:
 			over_timer += delta
-			# Небольшая пауза, чтобы не перезапустить игру случайно.
-			if over_timer > 0.6 and _start_requested():
-				_start_game()
+			if over_timer > 0.8 and _start_requested():
+				_restart()
 	_tap = false
+
+
+func _physics_process(delta: float) -> void:
 	_update_camera(delta)
+	if state == State.PLAYING:
+		_check_out_of_screen()
 
 
 func _start_requested() -> bool:
 	return _tap \
 		or Input.is_action_just_pressed("descend") \
+		or Input.is_action_just_pressed("go_left") \
+		or Input.is_action_just_pressed("go_right") \
 		or Input.is_action_just_pressed("switch_side") \
 		or Input.is_action_just_pressed("ui_accept")
 
 
+# --- Состояния ---
+
 func _go_to_menu() -> void:
 	state = State.MENU
-	player.reset()
+	_reset_run()
 	player.active = false
-	spawner.reset()
 	hud.show_menu(best)
 
 
-func _start_game() -> void:
+func _begin_run() -> void:
+	player.active = true
+	state = State.PLAYING
+	hud.show_playing()
+
+
+func _restart() -> void:
+	_reset_run()
+	_begin_run()
+
+
+func _reset_run() -> void:
 	bonus = 0
 	combo = 0
 	coins = 0
-	player.reset()
-	player.active = true
-	spawner.reset()
-	state = State.PLAYING
-	hud.show_playing()
+	max_depth = 0.0
+	stop_timer = 0.0
+	level.reset()
+	player.place_on(level.first_vine, level.first_vine.top_y + 30.0)
+	_snap_camera()
 	hud.update_stats(0, 0, 0)
 
 
-func _update_playing() -> void:
+func _update_playing(delta: float) -> void:
+	max_depth = maxf(max_depth, player.position.y)
 	# Чем глубже, тем выше максимальная скорость.
-	player.max_speed = BASE_SPEED + minf(MAX_EXTRA_SPEED, player.position.y * 0.02)
-	# Полная остановка сбрасывает комбо — это выбор «безопасно или на очки».
-	if combo > 0 and player.speed <= 0.0:
+	player.max_speed = BASE_SPEED + minf(MAX_EXTRA_SPEED, max_depth * 0.02)
+	# Комбо живёт, пока игрок не стоит на месте дольше COMBO_STOP_TIME.
+	if player.is_stationary():
+		stop_timer += delta
+	else:
+		stop_timer = 0.0
+	if combo > 0 and stop_timer >= COMBO_STOP_TIME:
 		combo = 0
 	hud.update_stats(get_score(), coins, combo)
 
 
 func get_score() -> int:
-	return int(player.position.y / 10.0) + bonus
+	return int(max_depth / 10.0) + bonus
 
+
+# --- Камера ---
 
 func _update_camera(delta: float) -> void:
-	# Камера держит персонажа в верхней части экрана.
-	camera.position = Vector2(VIEW_SIZE.x / 2.0,
-		player.position.y + VIEW_SIZE.y / 2.0 - PLAYER_SCREEN_Y)
+	var target_y := player.position.y + VIEW_SIZE.y / 2.0 - PLAYER_SCREEN_Y
+	if player.state == Player.State.AIR:
+		# В полёте камера не догоняет по X, а по Y отстаёт:
+		# прыжок в пустоту заканчивается у края экрана.
+		camera.position.y = move_toward(camera.position.y, target_y, AIR_CAMERA_SPEED * delta)
+	elif player.state == Player.State.CLING:
+		camera.position.y = lerpf(camera.position.y, target_y, minf(1.0, CAMERA_FOLLOW_Y * delta))
+		# По X — как в Wall Kickers: если персонаж ушёл от центра, плавно догоняем.
+		var dx := player.anchor_x() - camera.position.x
+		if absf(dx) > CAMERA_DEAD_ZONE:
+			_recentering = true
+		if _recentering:
+			camera.position.x = lerpf(camera.position.x, player.anchor_x(), minf(1.0, CAMERA_FOLLOW_X * delta))
+			if absf(dx) < 1.0:
+				_recentering = false
+
 	if shake > 0.0:
 		shake = move_toward(shake, 0.0, delta * 10.0)
 		camera.offset = Vector2(randf_range(-shake, shake), randf_range(-shake, shake))
 	else:
 		camera.offset = Vector2.ZERO
-	pole.follow(camera.position.y - VIEW_SIZE.y / 2.0)
 
+
+func _snap_camera() -> void:
+	camera.position = Vector2(player.anchor_x(),
+		player.position.y + VIEW_SIZE.y / 2.0 - PLAYER_SCREEN_Y)
+	_recentering = false
+
+
+## Прыгнул в пустоту — разбивается о край экрана.
+func _check_out_of_screen() -> void:
+	if player.state != Player.State.AIR:
+		return
+	var half := VIEW_SIZE / 2.0
+	var left := camera.position.x - half.x + 3.0
+	var right := camera.position.x + half.x - 3.0
+	var bottom := camera.position.y + half.y - 4.0
+	if player.position.x < left:
+		player.explode_at(Vector2(left, player.position.y))
+	elif player.position.x > right:
+		player.explode_at(Vector2(right, player.position.y))
+	elif player.position.y > bottom:
+		player.explode_at(Vector2(player.position.x, bottom))
+
+
+# --- События ---
 
 func _on_spike_dodged() -> void:
-	if state != State.PLAYING:
-		return
-	if player.speed >= COMBO_MIN_SPEED:
+	if state == State.PLAYING and not player.is_stationary():
+		combo += 1
+		bonus += combo
+
+
+func _on_player_landed() -> void:
+	if state == State.PLAYING:
 		combo += 1
 		bonus += combo
 
@@ -130,13 +205,23 @@ func _on_coin_collected() -> void:
 func _on_player_died() -> void:
 	state = State.GAME_OVER
 	over_timer = 0.0
-	shake = 3.0
+	shake = 4.0
+	var boom = EXPLOSION.instantiate()
+	boom.position = player.position
+	boom.color = PLAYER_COLOR
+	effects.add_child(boom)
+
+	combo = 0
 	var score := get_score()
 	var is_record := score > best
 	best = maxi(best, score)
 	total_coins += coins
 	_save_progress()
-	hud.show_game_over(score, best, coins, is_record)
+	hud.update_stats(score, coins, 0)
+	# Даём досмотреть взрыв, потом показываем результат.
+	await get_tree().create_timer(0.7).timeout
+	if state == State.GAME_OVER:
+		hud.show_game_over(score, best, coins, is_record)
 
 
 # --- Сохранение ---

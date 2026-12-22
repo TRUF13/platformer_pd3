@@ -1,16 +1,16 @@
 extends Area2D
-## Шип на одной из сторон шеста. Касание — смерть (группа "hazards").
+## Шип на одной из сторон лианы. Касание — смерть (группа "hazards").
 ## Сцена: scenes/spike.tscn
 
-const POLE_X := 90.0
-const OFFSET := 9.0   # шип прижат к краю шеста
+const OFFSET := 9.0   # шип прижат к краю лианы
 
 var side := -1
 
 
-## Вызывается спавнером до добавления на сцену.
-func setup(new_side: int, y: float) -> void:
+## Вызывается генератором уровня до добавления на сцену.
+## vine_x — центр лианы, new_side: -1 слева, 1 справа.
+func setup(vine_x: float, new_side: int, y: float) -> void:
 	side = new_side
-	position = Vector2(POLE_X + OFFSET * side, y)
+	position = Vector2(vine_x + OFFSET * side, y)
 	# Спрайт смотрит влево; на правой стороне отражаем его.
 	$Sprite2D.flip_h = side == 1
