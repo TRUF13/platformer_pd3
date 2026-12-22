@@ -13,7 +13,7 @@ signal skin_changed
 const SKIN_ROW := preload("res://scenes/skin_row.tscn")
 
 const HINT_PC := "S / вниз — скользить\nA, D к лиане — сменить сторону\nA, D от лианы — прыжок\nP — пауза"
-const HINT_PHONE := "Держи левую — скользить\nПравая — сменить сторону\nПравая 2 раза — прыжок"
+const HINT_PHONE := "Держи левую — скользить\nСтрелка к лиане — сменить сторону\nСтрелка от лианы — прыжок"
 
 @onready var top_bar: Control = $Root/TopBar
 @onready var score_number: PixelNumber = $Root/TopBar/Score
