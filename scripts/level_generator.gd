@@ -157,5 +157,15 @@ func _check_spikes_and_cleanup() -> void:
 				spike_dodged.emit()
 		# Всё, что далеко позади, удаляем.
 		var bottom: float = child.bottom_y if child is Climbable else child.position.y
-		if bottom < limit and child != player.anchor:
+		if bottom < limit and child != player.anchor and child != player.last_safe_anchor:
+			child.queue_free()
+
+
+## Убирает шипы рядом с точкой возрождения.
+func clear_hazards_near(target: Climbable, y: float, radius: float) -> void:
+	var children: Array = get_children()
+	for child in children:
+		if child.is_in_group("hazards") \
+				and absf(child.position.x - target.position.x) < 16.0 \
+				and absf(child.position.y - y) < radius:
 			child.queue_free()

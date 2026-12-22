@@ -7,6 +7,7 @@
 [ext_resource type="Script" path="res://scripts/combo_display.gd" id="5_combo"]
 [ext_resource type="Texture2D" path="res://assets/ui/pause.png" id="6_pause"]
 [ext_resource type="Texture2D" path="res://assets/ui/pause_pressed.png" id="7_pause_p"]
+[ext_resource type="Texture2D" path="res://assets/ui/logo.png" id="8_logo"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_coin_icon"]
 atlas = ExtResource("2_coin")
@@ -31,11 +32,18 @@ grow_vertical = 2
 mouse_filter = 2
 theme = ExtResource("3_theme")
 
-[node name="Score" type="Node2D" parent="Root"]
+[node name="TopBar" type="Control" parent="Root"]
+visible = false
+anchors_preset = 0
+offset_right = 180.0
+offset_bottom = 20.0
+mouse_filter = 2
+
+[node name="Score" type="Node2D" parent="Root/TopBar"]
 position = Vector2(5, 5)
 script = ExtResource("4_number")
 
-[node name="CoinIcon" type="TextureRect" parent="Root"]
+[node name="CoinIcon" type="TextureRect" parent="Root/TopBar"]
 layout_mode = 0
 offset_left = 120.0
 offset_top = 5.0
@@ -44,12 +52,11 @@ offset_bottom = 13.0
 mouse_filter = 2
 texture = SubResource("AtlasTexture_coin_icon")
 
-[node name="Coins" type="Node2D" parent="Root"]
+[node name="Coins" type="Node2D" parent="Root/TopBar"]
 position = Vector2(130, 5)
 script = ExtResource("4_number")
 
-[node name="PauseButton" type="TextureButton" parent="Root"]
-visible = false
+[node name="PauseButton" type="TextureButton" parent="Root/TopBar"]
 layout_mode = 0
 offset_left = 162.0
 offset_top = 3.0
@@ -85,58 +92,70 @@ script = ExtResource("4_number")
 pixel_scale = 2
 align = 1
 
-[node name="MenuPanel" type="ColorRect" parent="Root"]
+[node name="Logo" type="TextureRect" parent="Root"]
 layout_mode = 0
-offset_right = 180.0
-offset_bottom = 320.0
+offset_left = 10.0
+offset_top = 12.0
+offset_right = 170.0
+offset_bottom = 76.0
 mouse_filter = 2
-color = Color(0.06, 0.05, 0.1, 0.78)
+texture = ExtResource("8_logo")
 
-[node name="Title" type="Label" parent="Root/MenuPanel"]
+[node name="Hint" type="ColorRect" parent="Root"]
 layout_mode = 0
-offset_top = 60.0
-offset_right = 180.0
-offset_bottom = 90.0
-theme_override_colors/font_color = Color(0.37, 0.81, 0.43, 1)
-theme_override_constants/outline_size = 4
-theme_override_font_sizes/font_size = 20
-text = "LIANA DROP"
-horizontal_alignment = 1
-vertical_alignment = 1
+offset_left = 14.0
+offset_top = 120.0
+offset_right = 166.0
+offset_bottom = 192.0
+mouse_filter = 2
+color = Color(0.06, 0.05, 0.1, 0.65)
 
-[node name="Hint" type="Label" parent="Root/MenuPanel"]
+[node name="Label" type="Label" parent="Root/Hint"]
 layout_mode = 0
-offset_left = 8.0
-offset_top = 100.0
-offset_right = 172.0
-offset_bottom = 210.0
-text = "ПК: S / вниз — скользить
-A, D / стрелки — сторона
+offset_left = 4.0
+offset_top = 4.0
+offset_right = 148.0
+offset_bottom = 68.0
+text = "S / вниз — скользить
+A, D — сменить сторону
 от лианы 2 раза — прыжок
 на краю лианы — 1 раз
-P / Esc — пауза
-
-Телефон: левая — скользить,
-правая — сторона, 2 раза — прыжок"
+P — пауза"
 horizontal_alignment = 1
+vertical_alignment = 1
 autowrap_mode = 3
 
-[node name="Start" type="Label" parent="Root/MenuPanel"]
-layout_mode = 0
-offset_top = 215.0
+[node name="MenuBar" type="Control" parent="Root"]
+anchors_preset = 0
+offset_top = 196.0
 offset_right = 180.0
-offset_bottom = 233.0
+offset_bottom = 262.0
+mouse_filter = 2
+
+[node name="Start" type="Label" parent="Root/MenuBar"]
+layout_mode = 0
+offset_top = 2.0
+offset_right = 180.0
+offset_bottom = 18.0
 theme_override_colors/font_color = Color(1, 0.82, 0.25, 1)
 theme_override_font_sizes/font_size = 10
 text = "Нажми, чтобы начать"
 horizontal_alignment = 1
 
-[node name="Best" type="Label" parent="Root/MenuPanel"]
+[node name="Best" type="Label" parent="Root/MenuBar"]
 layout_mode = 0
-offset_top = 238.0
+offset_top = 20.0
 offset_right = 180.0
-offset_bottom = 256.0
+offset_bottom = 32.0
 text = "Рекорд: 0"
+horizontal_alignment = 1
+
+[node name="Bank" type="Label" parent="Root/MenuBar"]
+layout_mode = 0
+offset_top = 32.0
+offset_right = 180.0
+offset_bottom = 44.0
+text = "Монеты: 0"
 horizontal_alignment = 1
 
 [node name="PausePanel" type="ColorRect" parent="Root"]
@@ -178,38 +197,52 @@ visible = false
 layout_mode = 0
 offset_right = 180.0
 offset_bottom = 320.0
-mouse_filter = 2
-color = Color(0.06, 0.05, 0.1, 0.78)
+color = Color(0.06, 0.05, 0.1, 0.8)
 
 [node name="Title" type="Label" parent="Root/GameOverPanel"]
 layout_mode = 0
-offset_top = 80.0
+offset_top = 62.0
 offset_right = 180.0
-offset_bottom = 104.0
+offset_bottom = 86.0
 theme_override_colors/font_color = Color(0.91, 0.29, 0.37, 1)
 theme_override_constants/outline_size = 4
 theme_override_font_sizes/font_size = 16
-text = "ИГРА ОКОНЧЕНА"
+text = "ТЫ РАЗБИЛСЯ"
 horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="Result" type="Label" parent="Root/GameOverPanel"]
 layout_mode = 0
-offset_top = 115.0
+offset_top = 92.0
 offset_right = 180.0
-offset_bottom = 175.0
-theme_override_font_sizes/font_size = 11
+offset_bottom = 148.0
+theme_override_font_sizes/font_size = 10
 text = "Счёт: 0
 Рекорд: 0
-Монеты: 0"
+Монеты за забег: 0
+Всего монет: 0"
 horizontal_alignment = 1
 
-[node name="Restart" type="Label" parent="Root/GameOverPanel"]
+[node name="ContinueButton" type="Button" parent="Root/GameOverPanel"]
 layout_mode = 0
-offset_top = 200.0
-offset_right = 180.0
-offset_bottom = 218.0
-theme_override_colors/font_color = Color(1, 0.82, 0.25, 1)
-theme_override_font_sizes/font_size = 10
-text = "Нажми, чтобы сыграть ещё"
-horizontal_alignment = 1
+offset_left = 26.0
+offset_top = 156.0
+offset_right = 154.0
+offset_bottom = 176.0
+text = "ПРОДОЛЖИТЬ — 100 монет"
+
+[node name="RestartButton" type="Button" parent="Root/GameOverPanel"]
+layout_mode = 0
+offset_left = 26.0
+offset_top = 182.0
+offset_right = 154.0
+offset_bottom = 202.0
+text = "ЗАНОВО"
+
+[node name="MenuButton" type="Button" parent="Root/GameOverPanel"]
+layout_mode = 0
+offset_left = 26.0
+offset_top = 208.0
+offset_right = 154.0
+offset_bottom = 228.0
+text = "В МЕНЮ"

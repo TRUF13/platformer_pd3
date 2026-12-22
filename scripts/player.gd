@@ -19,6 +19,7 @@ enum State { CLING, AIR, DEAD }
 
 const SIDE_OFFSET := 11.0          # насколько персонаж отстоит от центра лианы
 const DOUBLE_PRESS_TIME := 0.28    # окно для двойного нажатия, с
+const RESPAWN_SHIELD := 1.5        # неуязвимость после продолжения, с
 
 @export var acceleration := 900.0    ## разгон при удержании «спуска», пикс/с²
 @export var max_speed := 150.0       ## растёт с глубиной (меняет main.gd)
@@ -30,10 +31,12 @@ const DOUBLE_PRESS_TIME := 0.28    # окно для двойного нажат
 
 var state := State.CLING
 var anchor: Climbable   # за что держимся сейчас
+var last_safe_anchor: Climbable   # последняя надёжная опора — сюда возрождаемся
 var side := -1          # -1 — слева от лианы, 1 — справа
 var speed := 0.0        # скорость скольжения
 var velocity := Vector2.ZERO   # скорость в полёте
 var active := false     # false в меню — персонаж не управляется
+var invulnerable := 0.0 # мигает и не боится шипов после продолжения
 
 var _last_outward_press := -10.0
 var _last_switch_press := -10.0
@@ -51,6 +54,9 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	_anim_time += delta
+	if invulnerable > 0.0 and state != State.DEAD:
+		invulnerable -= delta
+		sprite.visible = invulnerable <= 0.0 or int(invulnerable * 15.0) % 2 == 0
 	if active:
 		match state:
 			State.CLING:
@@ -160,6 +166,8 @@ func _attach(target) -> void:
 	position.y = clampf(position.y, target.top_y, target.bottom_y)
 	_last_outward_press = -10.0
 	_last_switch_press = -10.0
+	if not target.crumbling:
+		last_safe_anchor = target
 	target.on_grabbed()
 	landed.emit()
 
@@ -168,12 +176,20 @@ func _attach(target) -> void:
 
 func place_on(target: Climbable, y: float) -> void:
 	anchor = target
+	last_safe_anchor = target
+	invulnerable = 0.0
 	side = -1
 	state = State.CLING
 	speed = 0.0
 	velocity = Vector2.ZERO
 	position = Vector2(_cling_x(side), clampf(y, target.top_y, target.bottom_y))
 	sprite.show()
+
+
+## Продолжение после смерти: возвращаемся на надёжную опору с неуязвимостью.
+func respawn(target: Climbable, y: float) -> void:
+	place_on(target, y)
+	invulnerable = RESPAWN_SHIELD
 
 
 func explode_at(pos: Vector2) -> void:
@@ -225,7 +241,8 @@ func _on_area_entered(area) -> void:
 	if not active or state == State.DEAD:
 		return
 	if area.is_in_group("hazards"):
-		die()
+		if invulnerable <= 0.0:
+			die()
 	elif area.is_in_group("coins"):
 		area.collect()
 		coin_collected.emit()

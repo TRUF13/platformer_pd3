@@ -11,10 +11,14 @@ config_version=5
 [application]
 
 config/name="Liana Drop"
-config/description="MVP вертикального платформера: спуск по шесту, смена сторон, уклонение от шипов."
+config/description="Вертикальный пиксельный платформер: спуск по лианам, смена сторон, прыжки между лианами и блоками."
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.4", "GL Compatibility")
 config/icon="res://icon.png"
+
+[autoload]
+
+GameData="*res://scripts/game_data.gd"
 
 [display]
 

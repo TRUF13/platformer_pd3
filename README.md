@@ -45,6 +45,7 @@ scripts/               по скрипту на сцену
   pixel_number.gd      число пиксельным шрифтом
   combo_display.gd     комбо с подсветкой и огнём
 ui/ui_theme.tres       стиль кнопок и надписей
+scripts/game_data.gd   Autoload GameData: рекорд, монеты, сохранение
 assets/                пиксельные спрайты
 ```
 

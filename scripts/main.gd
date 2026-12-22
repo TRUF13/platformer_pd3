@@ -1,11 +1,10 @@
 extends Node2D
-## Главная сцена: состояния игры (меню → игра → проигрыш), камера,
-## счёт, комбо и сохранение рекорда.
+## Главная сцена: состояния игры (меню → игра → пауза / проигрыш),
+## камера, счёт и комбо. Рекорд и монеты хранит GameData (Autoload).
 ## Сцена: scenes/main.tscn
 
 enum State { MENU, PLAYING, PAUSED, GAME_OVER }
 
-const SAVE_PATH := "user://save.cfg"
 const VIEW_SIZE := Vector2(180, 320)
 const PLAYER_SCREEN_Y := 90.0     # на какой высоте экрана держим персонажа
 const CAMERA_DEAD_ZONE := 20.0    # насколько персонаж может отойти от центра по X
@@ -15,6 +14,7 @@ const AIR_CAMERA_SPEED := 140.0   # в полёте камера медленн�
 const COMBO_STOP_TIME := 0.6      # столько секунд стоять на месте — и комбо сгорает
 const BASE_SPEED := 150.0
 const MAX_EXTRA_SPEED := 110.0
+const CONTINUE_COST := 100        # цена продолжения после смерти
 const PLAYER_COLOR := Color(0.37, 0.81, 0.43)
 const EXPLOSION := preload("res://scenes/explosion.tscn")
 
@@ -25,33 +25,32 @@ const EXPLOSION := preload("res://scenes/explosion.tscn")
 @onready var hud = $HUD
 
 var state := State.MENU
-var bonus := 0        # очки за комбо и монеты
+var bonus := 0           # очки за комбо и монеты
 var combo := 0
-var coins := 0
-var best := 0
-var total_coins := 0  # копятся между забегами
+var coins := 0           # монеты за забег (показываются в HUD)
+var coins_unbanked := 0  # ещё не добавлены в копилку GameData
 var max_depth := 0.0
 var stop_timer := 0.0
 var shake := 0.0
-var over_timer := 0.0
 var _recentering := false
 var _tap := false
 
 
 func _ready() -> void:
 	_ensure_input_actions()
-	_load_progress()
 	player.died.connect(_on_player_died)
 	player.coin_collected.connect(_on_coin_collected)
 	player.landed.connect(_on_player_landed)
 	level.spike_dodged.connect(_on_spike_dodged)
 	hud.pause_toggled.connect(_on_pause_toggled)
-	hud.menu_pressed.connect(_on_menu_pressed)
+	hud.menu_pressed.connect(_go_to_menu)
+	hud.restart_pressed.connect(_restart)
+	hud.continue_pressed.connect(_on_continue)
 	_go_to_menu()
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	# Касание экрана или клик мышью тоже запускают игру.
+	# Касание экрана или клик мышью тоже запускают игру из меню.
 	if event is InputEventScreenTouch and event.pressed:
 		_tap = true
 	elif event is InputEventMouseButton and event.pressed:
@@ -65,10 +64,6 @@ func _process(delta: float) -> void:
 				_begin_run()
 		State.PLAYING:
 			_update_playing(delta)
-		State.GAME_OVER:
-			over_timer += delta
-			if over_timer > 0.8 and _start_requested():
-				_restart()
 	_tap = false
 
 
@@ -94,30 +89,52 @@ func _go_to_menu() -> void:
 	state = State.MENU
 	_reset_run()
 	player.active = false
-	hud.show_menu(best)
+	hud.show_menu(GameData.best, GameData.total_coins)
 
 
+## Первое нажатие в меню: лого и подсказка исчезают, игра начинается.
 func _begin_run() -> void:
 	player.active = true
 	state = State.PLAYING
-	hud.show_playing()
+	hud.hide_intro()
 
 
 func _restart() -> void:
 	_reset_run()
-	_begin_run()
+	player.active = true
+	state = State.PLAYING
+	hud.show_playing()
 
 
 func _reset_run() -> void:
 	bonus = 0
 	combo = 0
 	coins = 0
+	coins_unbanked = 0
 	max_depth = 0.0
 	stop_timer = 0.0
 	level.reset()
 	player.place_on(level.first_vine, level.first_vine.top_y + 30.0)
 	_snap_camera()
 	hud.update_stats(0, 0, 0)
+
+
+## Продолжить с того же места за монеты: счёт сохраняется, комбо — нет.
+func _on_continue() -> void:
+	if state != State.GAME_OVER or not GameData.spend_coins(CONTINUE_COST):
+		return
+	var target = player.last_safe_anchor
+	if not is_instance_valid(target):
+		_restart()
+		return
+	var y := clampf(player.position.y, target.top_y, target.bottom_y)
+	level.clear_hazards_near(target, y, 48.0)
+	player.respawn(target, y)
+	combo = 0
+	stop_timer = 0.0
+	state = State.PLAYING
+	hud.show_playing()
+	hud.update_stats(get_score(), coins, combo)
 
 
 ## Пауза: дерево сцены останавливается, работает только HUD (Process Mode: Always).
@@ -132,10 +149,6 @@ func _set_paused(paused: bool) -> void:
 	state = State.PAUSED if paused else State.PLAYING
 	get_tree().paused = paused
 	hud.show_pause(paused)
-
-
-func _on_menu_pressed() -> void:
-	_go_to_menu()
 
 
 func _update_playing(delta: float) -> void:
@@ -220,12 +233,12 @@ func _on_player_landed() -> void:
 
 func _on_coin_collected() -> void:
 	coins += 1
+	coins_unbanked += 1
 	bonus += 5
 
 
 func _on_player_died() -> void:
 	state = State.GAME_OVER
-	over_timer = 0.0
 	shake = 4.0
 	var boom = EXPLOSION.instantiate()
 	boom.position = player.position
@@ -233,32 +246,16 @@ func _on_player_died() -> void:
 	effects.add_child(boom)
 
 	combo = 0
+	GameData.add_coins(coins_unbanked)
+	coins_unbanked = 0
 	var score := get_score()
-	var is_record := score > best
-	best = maxi(best, score)
-	total_coins += coins
-	_save_progress()
+	var is_record := GameData.submit_score(score)
 	hud.update_stats(score, coins, 0)
 	# Даём досмотреть взрыв, потом показываем результат.
 	await get_tree().create_timer(0.7).timeout
 	if state == State.GAME_OVER:
-		hud.show_game_over(score, best, coins, is_record)
-
-
-# --- Сохранение ---
-
-func _load_progress() -> void:
-	var cfg := ConfigFile.new()
-	if cfg.load(SAVE_PATH) == OK:
-		best = cfg.get_value("progress", "best", 0)
-		total_coins = cfg.get_value("progress", "coins", 0)
-
-
-func _save_progress() -> void:
-	var cfg := ConfigFile.new()
-	cfg.set_value("progress", "best", best)
-	cfg.set_value("progress", "coins", total_coins)
-	cfg.save(SAVE_PATH)
+		hud.show_game_over(score, GameData.best, coins, GameData.total_coins,
+			CONTINUE_COST, is_record)
 
 
 ## Запасной вариант: если в Project Settings → Input Map нет нужных
